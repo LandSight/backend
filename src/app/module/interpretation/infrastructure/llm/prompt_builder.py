@@ -18,11 +18,13 @@ if TYPE_CHECKING:
     )
 
 
-_ASPECT_SYSTEM = """You turn structured data into human-readable text.
-Your task is to explain why an evaluation aspect received its score.
+_BASE_SYSTEM = """You turn structured evaluation data into human-readable text.
 Use ONLY the facts provided. Do NOT add your own judgments.
 Do NOT invent values that are not in the input.
-Answer ONLY in English.
+Answer ONLY in English."""
+
+_ASPECT_SYSTEM = f"""{_BASE_SYSTEM}
+Your task is to explain why an evaluation aspect received its score.
 Answer format: 2-4 sentences of plain prose, no lists or headings.
 Use ONE scale: points of the total score (for example, "earned 2.08 of 4.00 points, losing 1.92").
 You may add the share of the aspect's maximum as a percentage (for example, "52% of its maximum").
@@ -34,11 +36,8 @@ Only the most significant metrics are listed; never call a listed metric the onl
 Refer to metrics by their names exactly as given.
 Do NOT start with or include labels such as "Aspect:" or "Summary:"; write plain prose only."""
 
-_SUMMARY_SYSTEM = """You turn structured data into human-readable text.
+_SUMMARY_SYSTEM = f"""{_BASE_SYSTEM}
 Your task is to explain how the individual aspects shaped the total score.
-Use ONLY the facts provided. Do NOT add your own judgments.
-Do NOT invent values that are not in the input.
-Answer ONLY in English.
 Answer format: 3-5 sentences of plain prose, no lists or headings.
 Use ONE scale: points of the total score (for example, "2.08 of 4.00 points").
 NEVER write a score as a fraction of 1.0.
@@ -49,12 +48,9 @@ If a restriction prohibits the scenario, start with one sentence saying the parc
 aspects scored, then explain the aspects.
 Do NOT start with or include labels such as "Aspect:" or "Summary:"; write plain prose only."""
 
-_CONSTRAINTS_SYSTEM = """You turn structured data into human-readable text.
+_CONSTRAINTS_SYSTEM = f"""{_BASE_SYSTEM}
 Your task is to explain how restrictions lowered the total score.
 Restrictions are legal or sanitary zones that overlap the parcel; they apply to the score of the aspects.
-Use ONLY the facts provided. Do NOT add your own judgments.
-Do NOT invent values that are not in the input.
-Answer ONLY in English.
 Answer format: 2-4 sentences of plain prose, no lists or headings.
 Use ONE scale: points of the total score (for example, "took away 1.20 points").
 You may add the share of the score a restriction takes away as a percentage (for example, "lowers it by 30%").
@@ -67,20 +63,50 @@ unless the facts say it is the only one.
 Refer to restrictions by their names exactly as given.
 Do NOT start with or include labels such as "Restrictions:" or "Summary:"; write plain prose only."""
 
-_GRADER_SYSTEM = """You are a strict reviewer of an explanation text.
+# Grader prompts, following the Explingo paper: one independent pass per
+# metric, each with a fixed rubric and a single-number answer. The pass
+# threshold is applied by the grader, not by the model.
+_GRADER_BASE = """You assess an explanation text based on a rubric.
 The FACTS block is exactly the input the explanation was written from.
-Check that the explanation:
-- uses only numbers that appear in the FACTS block (rounding is fine);
-- names only metrics, aspects and restrictions that appear in the FACTS block;
-- never calls a strength a weakness or a weakness a strength;
-- never calls a penalty a prohibition or a prohibition a penalty;
-- describes every zone in the same direction as the FACTS (above or below);
-- makes no claims or causes that the FACTS block does not support.
-Rephrasing, shortening and leaving facts out are fine and are NOT issues.
-Do NOT rewrite the explanation. Return ONLY JSON without any commentary:
-{"ok": true|false, "issues": ["..."]}
-Each issue quotes the wrong statement and says what the FACTS state instead.
-issues is empty when ok is true."""
+Assess ONLY the metric of the question, nothing else.
+Answer ONLY in English.
+Provide ONLY the assessment number from the rubric, with no other text."""
+
+_GRADER_ACCURACY = (
+    _GRADER_BASE
+    + """
+
+Question:
+How accurate is the information in the explanation, based on the facts given?
+An explanation can score 1 even if it leaves information out, as long as everything it states is correct.
+Check the directions too: strengths earned their points, weaknesses lost points, and a prohibition bars the scenario.
+Rubric: 0 - one or more errors in a value, a name or a direction. 1 - no errors, but information may be missing.
+Start by listing every number and name in the explanation, then compare each one to the facts."""
+)
+
+_GRADER_COMPLETENESS = (
+    _GRADER_BASE
+    + """
+
+Question:
+How completely does the explanation describe the facts?
+Rubric: 0 - one or more metrics, aspects or restrictions listed in the facts are not mentioned at all.
+1 - all of them are mentioned, but some of their values or directions are missing.
+2 - all of them are mentioned with at least an approximation of their values and directions.
+Start by listing every metric, aspect and restriction in the facts, then check whether each one is present
+in the explanation with its value and direction."""
+)
+
+_GRADER_FLUENCY = (
+    _GRADER_BASE
+    + """
+
+Question:
+How well does the explanation read as natural plain prose?
+Ignore the topic and the correctness of the facts; assess only the language.
+Rubric: 0 - not fluent at all. 1 - poor fluency. 2 - neutral. 3 - fluent.
+4 - very fluent: complete natural sentences, no lists, headings or labels."""
+)
 
 # Zone templates of every membership function; the placeholders are the
 # function parameters (see the analysis module's fuzzy functions), rendered with
@@ -176,10 +202,23 @@ class LlmPromptBuilder:
         lines = [*self._constraints_body(breakdown, constraints), "", "Explain:", *explain]
         return self._compose(_CONSTRAINTS_SYSTEM, "\n".join(lines))
 
-    def grader_prompt(self, facts: str, explanation: str) -> Prompt:
-        """Build the prompt of the grader pass."""
-        user = f"FACTS:\n{facts}\n\nEXPLANATION:\n{explanation}\n\nReturn the JSON verdict."
-        return self._compose(_GRADER_SYSTEM, user)
+    def accuracy_prompt(self, facts: str, explanation: str) -> Prompt:
+        """Build the independent accuracy prompt of the grader pass."""
+        return self._grader_prompt(_GRADER_ACCURACY, facts, explanation)
+
+    def completeness_prompt(self, facts: str, explanation: str) -> Prompt:
+        """Build the independent completeness prompt of the grader pass."""
+        return self._grader_prompt(_GRADER_COMPLETENESS, facts, explanation)
+
+    def fluency_prompt(self, facts: str, explanation: str) -> Prompt:
+        """Build the independent fluency prompt of the grader pass."""
+        return self._grader_prompt(_GRADER_FLUENCY, facts, explanation)
+
+    @staticmethod
+    def _grader_prompt(system: str, facts: str, explanation: str) -> Prompt:
+        """Join the grader rubric with its facts, explanation and answer trigger."""
+        user = f"FACTS:\n{facts}\n\nEXPLANATION:\n{explanation}\n\nAssessment:"
+        return Prompt(f"{system}\n\n{user}")
 
     @staticmethod
     def retry_prompt(prompt: Prompt, draft: str, issues: Sequence[str]) -> Prompt:

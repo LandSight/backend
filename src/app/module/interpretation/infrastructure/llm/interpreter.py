@@ -21,8 +21,22 @@ from app.module.interpretation.domain.value_object import (
     AspectExplanation,
     GradeVerdict,
     InterpretationId,
+    NarrativeAccuracy,
+    NarrativeCompleteness,
+    NarrativeConciseness,
+    NarrativeFluency,
 )
 from app.platform.logging import get_logger
+
+
+def _accepted_verdict() -> GradeVerdict:
+    """Return the full-grade verdict used when the grader itself fails."""
+    return GradeVerdict(
+        accuracy=NarrativeAccuracy(1.0),
+        completeness=NarrativeCompleteness(2.0),
+        fluency=NarrativeFluency(4.0),
+        conciseness=NarrativeConciseness(4.0),
+    )
 
 
 if TYPE_CHECKING:
@@ -125,7 +139,8 @@ class LlmInterpreter(Interpreter):
             return fallback
 
         facts = self._prompt_builder.aspect_facts(aspect, metrics)
-        return await self._generate(self._prompt_builder.aspect_prompt(aspect, metrics), facts, fallback, steps)
+        prompt = self._prompt_builder.aspect_prompt(aspect, metrics)
+        return await self._generate(prompt, facts, fallback, steps, item_count=len(metrics))
 
     async def _summarize(
         self,
@@ -137,38 +152,42 @@ class LlmInterpreter(Interpreter):
         """Generate the combined top-aspects summary."""
         facts = self._prompt_builder.summary_facts(breakdown, top_aspects, explanations)
         prompt = self._prompt_builder.summary_prompt(breakdown, top_aspects, explanations)
-        return await self._generate(prompt, facts, self.summary_fallback(breakdown), steps)
+        return await self._generate(prompt, facts, self.summary_fallback(breakdown), steps, item_count=len(top_aspects))
 
     async def _explain_constraints(self, breakdown: EvaluationBreakdown, steps: _Steps) -> str:
         """Generate the restrictions explanation of the most significant zones."""
         constraints = self._constraint_extractor.top_constraints(breakdown)
         facts = self._prompt_builder.constraints_facts(breakdown, constraints)
         prompt = self._prompt_builder.constraints_prompt(breakdown, constraints)
-        return await self._generate(prompt, facts, self.constraints_fallback(breakdown), steps)
+        return await self._generate(
+            prompt, facts, self.constraints_fallback(breakdown), steps, item_count=len(constraints)
+        )
 
-    async def _generate(self, prompt: Prompt, facts: str, fallback: str, steps: _Steps) -> str:
+    async def _generate(self, prompt: Prompt, facts: str, fallback: str, steps: _Steps, item_count: int) -> str:
         """Generate one text and verify it, regenerating once with the grader's remarks.
 
-        The grader only reviews; the text is always written by the generator.
-        When the regenerated text is still rejected it is kept anyway (the
-        remarks are logged): a small grader also rejects correct texts, so
-        discarding the answer would lose more than it protects.
+        The grader scores the draft on the Explingo metrics and the text is
+        regenerated only when the weighted score misses the guardrail
+        threshold; the text is always written by the generator. When the
+        regenerated text is still rejected it is kept anyway (the remarks are
+        logged): a small grader also rejects correct texts, so discarding the
+        answer would lose more than it protects.
         """
         draft = await self._complete(prompt)
         if draft is None:
             return fallback
-        verdict = await self._grade(facts, draft)
-        if verdict.ok:
+        verdict = await self._grade(facts, draft, item_count)
+        if self._grader.passes(verdict):
             return draft
 
-        # The retry costs two more model calls: do not spend them on a
+        # The retry costs more model calls: do not spend them on a
         # cancelled report.
         await steps.check()
         retry = await self._complete(self._prompt_builder.retry_prompt(prompt, draft, verdict.issues))
         if retry is None:
             return draft
-        final = await self._grade(facts, retry)
-        if not final.ok:
+        final = await self._grade(facts, retry, item_count)
+        if not self._grader.passes(final):
             self._logger.warning("Explanation still rejected after the retry: issues=%s", final.issues)
         return retry
 
@@ -181,13 +200,13 @@ class LlmInterpreter(Interpreter):
             return None
         return self._clean(completion.unwrap())
 
-    async def _grade(self, facts: str, explanation: str) -> GradeVerdict:
+    async def _grade(self, facts: str, explanation: str, item_count: int) -> GradeVerdict:
         """Grade an explanation, accepting it when the grader itself fails."""
         try:
-            return await self._grader.grade(facts, explanation)
+            return await self._grader.grade(facts, explanation, item_count)
         except InterpretationGenerationError as error:
             self._logger.warning("Grader failed, accepting the draft: %s", error)
-            return GradeVerdict(ok=True, issues=("grader_error",))
+            return _accepted_verdict()
 
     @classmethod
     def _clean(cls, text: str) -> str | None:
