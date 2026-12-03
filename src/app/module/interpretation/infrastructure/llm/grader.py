@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections import Counter
 from dataclasses import replace
 from typing import TYPE_CHECKING, Final
 
@@ -27,6 +28,8 @@ from app.platform.logging import get_logger
 
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from app.module.interpretation.domain.value_object import Prompt
     from app.module.interpretation.infrastructure.llm.llm_client import LLMClient
     from app.module.interpretation.infrastructure.llm.prompt_builder import LlmPromptBuilder
@@ -36,10 +39,15 @@ class LlmGrader:
     """Grades an explanation on the Explingo metrics with independent passes.
 
     Every metric is assessed in its own chat — an independent assessor that
-    shares no context with the generator or with the other metrics — and the
-    conciseness grade is computed from the word count. When the weighted score
-    does not reach the threshold the verdict is rejected and carries
-    remediation remarks; the grader never rewrites the text itself.
+    shares no context with the generator or with the other metrics. Following
+    the paper, each language metric is sampled several times and averaged, and
+    a disagreement warning is logged when the samples do not mostly agree. The
+    samples of one metric run one after another: the llama.cpp server is the
+    bottleneck (``--parallel`` slots), so issuing them concurrently would only
+    pile requests up in its queue. The conciseness grade is computed from the
+    word count. When the weighted score does not reach the threshold the
+    verdict is rejected and carries remediation remarks; the grader never
+    rewrites the text itself.
     """
 
     # Guardrail threshold on the normalized (0..1) weighted grade of
@@ -55,6 +63,12 @@ class LlmGrader:
     _WORDS_PER_ITEM: Final = 40.0
     _MAX_CONCISENESS: Final = 4.0
 
+    # The paper grades every narrative five times and averages the grades,
+    # alerting when fewer than four of the five samples agree. The number of
+    # samples is configurable for cheaper local runs.
+    _SAMPLES: Final = 5
+    _AGREEMENT_MIN: Final = 4
+
     # Neutral grades accepted when a grader call returns an unparseable
     # answer: an unmeasurable metric must not reject a good text.
     _ACCURACY_FALLBACK: Final = 1.0
@@ -68,9 +82,18 @@ class LlmGrader:
 
     _NUMBER: Final = re.compile(r"[-+]?\d+(?:\.\d+)?")
 
-    def __init__(self, llm_client: LLMClient, prompt_builder: LlmPromptBuilder) -> None:
+    def __init__(
+        self,
+        llm_client: LLMClient,
+        prompt_builder: LlmPromptBuilder,
+        samples: int = _SAMPLES,
+    ) -> None:
+        if samples < 1:
+            message = f"Grader samples must be positive, got {samples}."
+            raise ValueError(message)
         self._llm_client = llm_client
         self._prompt_builder = prompt_builder
+        self._samples = samples
         self._logger = get_logger("app.interpretation.grader")
 
     async def grade(self, facts: str, explanation: str, item_count: int) -> GradeVerdict:
@@ -125,14 +148,42 @@ class LlmGrader:
         return verdict.weighted_score >= cls._PASS_THRESHOLD
 
     async def _assess(self, prompt: Prompt, bounds: tuple[float, float], fallback: float, metric: str) -> float:
-        """Run one independent grader pass and parse the rubric number."""
+        """Sample one metric sequentially and average its grades."""
+        graded: list[float] = []
+        for _ in range(self._samples):
+            sample = await self._sample(prompt, bounds, metric)
+            if sample is not None:
+                graded.append(sample)
+        if not graded:
+            self._logger.warning("Grader %s returned no parsable grade; taking the neutral grade", metric)
+            return fallback
+        self._warn_on_disagreement(metric, graded)
+        return sum(graded) / len(graded)
+
+    async def _sample(self, prompt: Prompt, bounds: tuple[float, float], metric: str) -> float | None:
+        """Run one grader pass and parse the rubric number; ``None`` when unparseable."""
         completion = await self._llm_client.complete(prompt)
         match = self._NUMBER.search(completion.unwrap())
         if match is None:
             self._logger.warning("Grader %s answer is not a number: %r", metric, completion.unwrap()[:200])
-            return fallback
+            return None
         low, high = bounds
         return min(max(float(match.group()), low), high)
+
+    def _warn_on_disagreement(self, metric: str, graded: Sequence[float]) -> None:
+        """Warn like the paper when the samples of a metric do not mostly agree."""
+        if len(graded) < self._AGREEMENT_MIN:
+            return
+        agreed = max(Counter(graded).values())
+        if agreed < self._AGREEMENT_MIN:
+            self._logger.warning(
+                "Grader %s samples disagree: %s (only %s of %s agree, expected %s)",
+                metric,
+                graded,
+                agreed,
+                len(graded),
+                self._AGREEMENT_MIN,
+            )
 
     @classmethod
     def _conciseness(cls, words: int, item_count: int) -> float:

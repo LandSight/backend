@@ -162,22 +162,6 @@ just migration-history analysis
 
 Inside Docker Compose the `migrate` service does the same `upgrade head` loop and the API/workers start only
 after it succeeds.
-
-## Troubleshooting
-
-- **`llama-server` is unhealthy.** Check that the GPU is visible (`docker run --rm --gpus all nvidia/cuda:12.4.0-base-ubuntu24.04 nvidia-smi`), that `nvidia-container-toolkit` is installed, and that the model file name
-  matches the `--model` argument. `docker compose logs llama-server` shows the load errors.
-- **Port already in use.** Change the published port in `docker-compose.yml` and the matching value in `.env`
-  (`DATABASE_PORT`, `REDIS_PORT`, `APP_PORT`, `S3_ENDPOINT`, `LLM_BASE_URL`).
-- **`env file .env not found`.** Docker Compose requires `.env` next to `docker-compose.yml`; copy it from
-  `.env.example`.
-- **Empty or missing buckets.** `minio-init` creates them once; check `docker compose logs minio-init` and the
-  credentials in `S3_*`.
-- **Reports are slow or the LLM saturates.** Keep `INTERPRETATION_WORKER_CONCURRENCY` equal to the llama.cpp
-  `--parallel` value, or increase both together.
-- **New migrations after switching branches.** Run `just migration-upgrade-all`; the `migrate` compose service
-  only runs at stack start.
-
 ## Contributing
 
 See [Contributing](https://landsight.github.io/backend/contributing) for requirements, setup commands, and
