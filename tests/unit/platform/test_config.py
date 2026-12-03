@@ -2,7 +2,7 @@ import typing
 
 import pytest
 
-from app.platform.config.loaders import load_logging_config
+from app.platform.config.loaders import load_app_config, load_logging_config
 
 
 class TestLoggingConfigLoader:
@@ -11,10 +11,12 @@ class TestLoggingConfigLoader:
     @staticmethod
     @pytest.fixture(autouse=True)
     def clear_cache_config_loaders() -> typing.Generator:
-        """Clear the cache of config loaders."""
+        """Clear the cache of config loaders, including the nested app config."""
         load_logging_config.cache_clear()
+        load_app_config.cache_clear()
         yield None
         load_logging_config.cache_clear()
+        load_app_config.cache_clear()
 
     @staticmethod
     def test_load_logging_config_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -34,7 +36,10 @@ class TestLoggingConfigLoader:
 
         logging_config_cached = load_logging_config()
 
+        # ``load_logging_config`` delegates to ``load_app_config``, so both
+        # caches must be cleared to force a fresh configuration instance.
         load_logging_config.cache_clear()
+        load_app_config.cache_clear()
 
         logging_config_no_cached = load_logging_config()
 
