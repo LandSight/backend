@@ -12,10 +12,10 @@ from app.module.shared.domain.value_object import BaseCompositeValueObject
 class ScoreScale(BaseCompositeValueObject):
     """Converts aspect fractions into points on the final score scale.
 
-    The total score is the weight-renormalized average of the evaluated aspects
-    (``sum(score * weight) / sum(weight) * scale_max``): aspects without data
-    are dropped, so the configured weights do not have to sum to one. Dividing
-    by the total weight keeps the aspect points summing up to the total score.
+    The total score is the weight-renormalized average of the aspects
+    (``sum(score * weight) / sum(weight) * scale_max``). Dividing by the total
+    weight keeps the aspect points summing up to the total score, so the
+    configured cluster weights do not have to sum to one.
 
     Attributes
     ----------

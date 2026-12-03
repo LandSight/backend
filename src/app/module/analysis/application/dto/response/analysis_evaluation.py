@@ -28,17 +28,18 @@ class MetricContributionResponse:
     raw_value : float | None
         Raw reading; ``None`` when unavailable.
     normalized_value : float | None
-        Normalized value in ``[0, 1]``; ``None`` when unavailable.
+        Normalized value in ``[0, 1]``; a missing raw reading is normalized to
+        zero, so ``None`` is only a defensive placeholder.
     weight : float
         Configured weight among siblings.
     contribution : float | None
-        Weighted contribution; ``None`` when unavailable.
+        Weighted contribution; ``None`` only for a defensive placeholder.
     unit : str
         Unit of the raw value.
     label : str
         Human-readable metric name; empty when not available.
     data_available : bool
-        Whether a usable reading was available.
+        Whether a raw reading was available, regardless of its normalized value.
     membership_function : str | None
         Name of the applied membership function.
     membership_params : Mapping[str, float] | None

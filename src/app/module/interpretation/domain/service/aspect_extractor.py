@@ -19,7 +19,8 @@ class AspectExtractor:
     most points. The weaknesses get the larger half of the limit (they explain
     why the aspect fell short of its maximum); when one side has fewer metrics
     than its half, the other side fills the free slots. Strengths come first,
-    then weaknesses. Metrics without a reading are never selected.
+    then weaknesses. Metrics without a raw reading are normalized to zero, so
+    they lost all of their points and compete as weaknesses.
     """
 
     def __init__(self, policy: InterpretationPolicy | None = None) -> None:
@@ -40,8 +41,8 @@ class AspectExtractor:
     def all_metrics(self, aspect: Aspect) -> tuple[AspectMetric, ...]:
         """Return every metric of the aspect in the order of the explanation.
 
-        Strengths by earned points, then weaknesses by lost points, then the
-        metrics without a reading in their original order.
+        Strengths by earned points, then weaknesses by lost points, then any
+        defensive neutral metrics in their original order.
         """
         neutral = tuple(metric for metric in aspect.metrics if metric.role is MetricRole.NEUTRAL)
         return (*self._strong(aspect), *self._weak(aspect), *neutral)

@@ -127,10 +127,10 @@ class AnalysisServiceImpl(AnalysisService):
     ) -> Iterable[tuple[MetricContributionResponse, float]]:
         """Yield the leaf metrics of a cluster with their weight share inside the aspect.
 
-        The share mirrors the aggregator: at every level the weights are
-        renormalized over the entries that have a reading (subclusters without
-        any reading are already dropped from the tree), so the shares of the
-        metrics with data sum up to ``share``.
+        The share mirrors the aggregator: the configured weights are used as is,
+        with no renormalization over the readings. A metric without a raw reading
+        was normalized to zero, so it keeps its full share and its lost points
+        are reported.
         """
         if cluster.metrics:
             total = sum(metric.weight for metric in cluster.metrics if metric.normalized_value is not None)

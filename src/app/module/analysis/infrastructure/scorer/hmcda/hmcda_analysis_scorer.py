@@ -89,7 +89,7 @@ class HmcdaAnalysisScorer(AnalysisScorer):
             raise ValidationError(message)
         return HmcdaProfile(
             hierarchy=profile.hierarchy,
-            normalizer=FuzzyNormalizer(functions, profile.missing_values()),
+            normalizer=FuzzyNormalizer(functions),
             aggregator=HierarchicalAggregator(profile.hierarchy),
         )
 
@@ -98,7 +98,7 @@ class HmcdaAnalysisScorer(AnalysisScorer):
         profile: HmcdaProfile,
         raw_values: Mapping[str, tuple[float | None, str]],
     ) -> dict[str, NormalizedMetric]:
-        """Normalize every hierarchy leaf, marking missing readings as unavailable."""
+        """Normalize every hierarchy leaf; a missing reading becomes the worst case."""
         normalized: dict[str, NormalizedMetric] = {}
         for key in profile.hierarchy.leaf_keys():
             value, label = raw_values.get(key, (None, ""))

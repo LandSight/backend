@@ -112,11 +112,14 @@ class MetricContributionSchema(BaseModel):
 
     key: str = Field(description="Metric key.")
     raw_value: float | None = Field(default=None, description="Raw reading; null when unavailable.")
-    normalized_value: float | None = Field(default=None, description="Normalized value in [0, 1].")
+    normalized_value: float | None = Field(
+        default=None,
+        description="Normalized value in [0, 1]; a missing raw reading is normalized to 0 (worst case).",
+    )
     weight: float = Field(description="Configured weight among siblings.")
     contribution: float | None = Field(default=None, description="Weighted contribution.")
     unit: str = Field(description="Unit of the raw value.")
-    data_available: bool = Field(description="Whether a usable reading was available.")
+    data_available: bool = Field(description="Whether a raw reading was available.")
     membership_function: str | None = Field(default=None, description="Applied membership function.")
     membership_params: dict[str, float] | None = Field(
         default=None,

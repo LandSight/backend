@@ -44,10 +44,11 @@ class AspectMetric(BaseCompositeValueObject):
     membership : Membership | None
         Fuzzy function the metric was normalized with; ``None`` when unknown.
     max_points : float
-        Points of the total score the metric can earn at its best: its weight
-        share inside the aspect (renormalized over the readings at every level,
-        as the aggregator does) times the aspect maximum. The metric points of
-        an aspect sum up to the aspect points; ``0`` when there is no reading.
+        Points of the total score the metric can earn at its best: its configured
+        weight share inside the aspect times the aspect maximum. The metric
+        points of an aspect sum up to the aspect points. A metric without a raw
+        reading still keeps its full share, because its normalized value is zero
+        (the worst case).
     """
 
     key: str
@@ -80,8 +81,8 @@ class AspectMetric(BaseCompositeValueObject):
 
     @property
     def data_available(self) -> bool:
-        """Whether a usable normalized reading is available."""
-        return self.normalized_value is not None
+        """Whether a raw reading was available, regardless of its normalized value."""
+        return self.raw_value is not None
 
     @property
     def points(self) -> float:
@@ -90,8 +91,12 @@ class AspectMetric(BaseCompositeValueObject):
 
     @property
     def loss(self) -> float:
-        """Points of the total score the metric fell short of its maximum."""
-        return self.max_points - self.points if self.data_available else 0.0
+        """Points of the total score the metric fell short of its maximum.
+
+        A metric without a raw reading lost all of its points: its normalized
+        value is zero, so it is explained as the worst case.
+        """
+        return self.max_points - self.points
 
     @property
     def position(self) -> ValuePosition:

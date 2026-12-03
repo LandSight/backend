@@ -29,11 +29,12 @@ class MetricContribution(BaseCompositeValueObject):
     raw_value : float | None
         Raw reading; ``None`` when unavailable.
     normalized_value : NormalizedScore | None
-        Normalized value in ``[0, 1]``; ``None`` when unavailable.
+        Normalized value in ``[0, 1]``; a missing raw reading is normalized to
+        zero, so the value is ``None`` only for a defensive placeholder.
     weight : Weight
         Configured weight among siblings.
     contribution : Contribution | None
-        ``normalized_value * weight``; ``None`` when unavailable.
+        ``normalized_value * weight``; ``None`` only for a defensive placeholder.
     unit : str
         Unit of the raw value.
     label : str
@@ -67,8 +68,8 @@ class MetricContribution(BaseCompositeValueObject):
 
     @property
     def data_available(self) -> bool:
-        """Whether a usable reading was available."""
-        return self.normalized_value is not None
+        """Whether a raw reading was available, regardless of its normalized value."""
+        return self.raw_value is not None
 
 
 __all__ = ("MetricContribution",)

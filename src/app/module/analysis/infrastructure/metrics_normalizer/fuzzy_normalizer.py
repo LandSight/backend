@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 from app.module.analysis.domain.value_object.evaluation import AnalysisKey, NormalizedMetric, NormalizedScore
@@ -17,19 +18,15 @@ if TYPE_CHECKING:
 class FuzzyNormalizer:
     """Normalizes metrics with configured fuzzy membership functions.
 
-    A metric listed in ``missing_values`` that has no reading is normalized as
-    if it read that value instead of being left unavailable. It is meant for
-    metrics where finding nothing within the search buffer is itself a
-    result, e.g. no power line within 1 km reads as 1 km away.
+    A metric without a reading (``None`` or ``NaN``) is not imputed with a raw
+    value: its raw reading stays unavailable, while its normalized value is set
+    to zero, the worst case of every membership function. The aggregator then
+    counts it with its configured weight, so missing data can only lower the
+    score and is always visible as "no data" in the breakdown.
     """
 
-    def __init__(
-        self,
-        functions: Mapping[str, FuzzyFunction],
-        missing_values: Mapping[str, float] | None = None,
-    ) -> None:
+    def __init__(self, functions: Mapping[str, FuzzyFunction]) -> None:
         self._functions: dict[str, FuzzyFunction] = dict(functions)
-        self._missing_values: dict[str, float] = dict(missing_values or {})
 
     def normalize(self, key: str, value: float | None, label: str = "") -> NormalizedMetric:
         """Normalize one metric reading.
@@ -39,8 +36,9 @@ class FuzzyNormalizer:
         key : str
             Canonical metric key.
         value : float | None
-            Raw reading; ``None`` when the metric is unavailable, in which case
-            the configured missing value of the metric is used, if any.
+            Raw reading; ``None`` or ``NaN`` when the metric is unavailable. An
+            unavailable reading keeps no raw value and is never replaced with a
+            default, but is normalized to zero as the worst case.
         label : str
             Human-readable metric name; empty when not available.
 
@@ -59,13 +57,11 @@ class FuzzyNormalizer:
             message = f"No fuzzy function configured for metric '{key}'."
             raise ValidationError(message)
         analysis_key = AnalysisKey(key)
-        if value is None:
-            value = self._missing_values.get(key)
-        if value is None:
+        if value is None or math.isnan(value):
             return NormalizedMetric(
                 key=analysis_key,
                 raw_value=None,
-                normalized_value=None,
+                normalized_value=NormalizedScore(0.0),
                 unit=function.unit,
                 label=label,
                 function_name=function.name,

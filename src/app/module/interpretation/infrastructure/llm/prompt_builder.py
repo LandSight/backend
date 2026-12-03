@@ -31,6 +31,7 @@ You may add the share of the aspect's maximum as a percentage (for example, "52%
 NEVER write a score as a fraction of 1.0.
 Strengths earned their full points; weaknesses lost points.
 Explain why a weakness lost points through its zone: the value is above or below the expected range.
+A metric marked "no data" had no reading; it was counted as the worst case and lost all of its points.
 Attribute the lost points to the weaknesses by the points each of them lost.
 Only the most significant metrics are listed; never call a listed metric the only reason.
 Refer to metrics by their names exactly as given.
@@ -382,7 +383,11 @@ class LlmPromptBuilder:
         # Only the label is shown: echoing the canonical key made the model
         # write things like "Min distance to (power_line:min_distance_to)".
         name = metric.label or metric.key
-        raw = "no data" if metric.raw_value is None else cls._value(metric.raw_value, metric.unit)
+        raw = (
+            "no data (counted as the worst case)"
+            if metric.raw_value is None
+            else cls._value(metric.raw_value, metric.unit)
+        )
         # Metric points are on the same scale as the aspect points (points of
         # the total score), so the prompt keeps a single scale.
         points = f"earned {metric.points:.2f} of {metric.max_points:.2f} points"

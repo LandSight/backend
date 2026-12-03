@@ -25,9 +25,10 @@ if TYPE_CHECKING:
 class HierarchicalAggregator:
     """Aggregates normalized metrics through a hierarchy specification.
 
-    Weights are renormalized at every level over the metrics that actually have
-    a reading, so a missing input never drags a score down; when nothing in a
-    node can be evaluated the node is dropped and its parent renormalizes.
+    Every configured weight is used as is. A metric without a raw reading is
+    already normalized to zero by the normalizer, so it stays in the weighted
+    average with its own weight and can only lower the score; no renormalization
+    over the readings happens at any level.
     """
 
     def __init__(self, hierarchy: Hierarchy) -> None:
@@ -44,7 +45,7 @@ class HierarchicalAggregator:
         return clusters
 
     def _cluster(self, node: HierarchyNode, metrics: Mapping[str, NormalizedMetric]) -> ClusterScore | None:
-        """Aggregate one group node, or return ``None`` when it has no readings."""
+        """Aggregate one group node, or return ``None`` when nothing can be evaluated."""
         if not node.components:
             return None
         if node.components[0].is_leaf:
@@ -112,7 +113,7 @@ class HierarchicalAggregator:
 
     @staticmethod
     def _weighted_average(pairs: list[tuple[float, float]]) -> NormalizedScore | None:
-        """Return the weight-renormalized average of ``pairs``, or ``None``."""
+        """Return the weighted average of ``pairs`` over their configured weights, or ``None``."""
         total_weight = sum(weight for _, weight in pairs)
         if total_weight <= 0:
             return None

@@ -15,7 +15,8 @@ class MetricRole(StrEnum):
     ``WEAK``
         A weakness: the metric lost points, its value is outside the optimum.
     ``NEUTRAL``
-        The metric has no usable reading.
+        Defensive role for a placeholder without a normalized value; a missing
+        raw reading is normalized to zero and classified as weak.
     """
 
     STRONG = "strong"
