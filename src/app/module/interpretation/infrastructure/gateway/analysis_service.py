@@ -89,6 +89,7 @@ class AnalysisServiceImpl(AnalysisService):
                         overlap_share=applied.overlap_share,
                         zone_names=tuple(applied.zone_names),
                         legal_basis=applied.legal_basis,
+                        label=applied.label or applied.kind.replace("_", " "),
                     )
                     for applied in constraint.applied_constraints
                 ],

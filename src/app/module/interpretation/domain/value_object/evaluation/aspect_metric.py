@@ -5,14 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from app.module.interpretation.domain.value_object.value_position import ValuePosition
+from app.module.interpretation.domain.value_object.evaluation.value_position import ValuePosition
 from app.module.shared.domain.error import ValidationError
 from app.module.shared.domain.value_object import BaseCompositeValueObject
 
 
 if TYPE_CHECKING:
-    from app.module.interpretation.domain.value_object.membership import Membership
-    from app.module.interpretation.domain.value_object.metric_role import MetricRole
+    from app.module.interpretation.domain.value_object.evaluation.membership import Membership
+    from app.module.interpretation.domain.value_object.evaluation.metric_role import MetricRole
 
 
 @dataclass(frozen=True, slots=True)

@@ -19,6 +19,7 @@ from app.module.analysis.application.error import (
     AnalysisNotFoundError,
 )
 from app.module.analysis.domain.value_object.analysis import AnalysisId
+from app.module.restriction.domain.value_object.restriction_kind import RestrictionKind
 from app.module.shared.application.use_case import BaseUseCase
 from app.platform.logging import get_logger
 
@@ -108,6 +109,7 @@ class GetAnalysisEvaluationUseCase(
                         AppliedConstraintResponse(
                             kind=constraint.kind,
                             effect=constraint.effect.value,
+                            label=RestrictionKind.label_of(constraint.kind),
                             factor=constraint.factor,
                             overlap_share=constraint.overlap_share.unwrap(),
                             overlap_area_m2=constraint.overlap_area.unwrap(),

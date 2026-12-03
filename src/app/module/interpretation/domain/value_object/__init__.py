@@ -2,22 +2,27 @@
 
 from __future__ import annotations
 
-from .aspect import Aspect
-from .aspect_explanation import AspectExplanation
-from .aspect_metric import AspectMetric
-from .completion import Completion
-from .constraint_finding import ConstraintFinding
-from .evaluation_breakdown import EvaluationBreakdown
-from .grade_verdict import GradeVerdict
-from .interpretation_id import InterpretationId
-from .interpretation_policy import InterpretationPolicy
-from .interpretation_status import InterpretationStatus
-from .membership import Membership
-from .metric_role import MetricRole
-from .prompt import Prompt
-from .score_scale import ScoreScale
-from .suitability_verdict import SuitabilityVerdict
-from .value_position import ValuePosition
+from .evaluation import (
+    Aspect,
+    AspectMetric,
+    ConstraintFinding,
+    EvaluationBreakdown,
+    InterpretationPolicy,
+    Membership,
+    MetricRole,
+    ScoreScale,
+    SuitabilityVerdict,
+    ValuePosition,
+)
+from .grader import (
+    GradeVerdict,
+    NarrativeAccuracy,
+    NarrativeCompleteness,
+    NarrativeConciseness,
+    NarrativeFluency,
+)
+from .llm import Completion, Prompt
+from .report import AspectExplanation, InterpretationId, InterpretationStatus
 
 
 __all__ = (
@@ -33,6 +38,10 @@ __all__ = (
     "InterpretationStatus",
     "Membership",
     "MetricRole",
+    "NarrativeAccuracy",
+    "NarrativeCompleteness",
+    "NarrativeConciseness",
+    "NarrativeFluency",
     "Prompt",
     "ScoreScale",
     "SuitabilityVerdict",

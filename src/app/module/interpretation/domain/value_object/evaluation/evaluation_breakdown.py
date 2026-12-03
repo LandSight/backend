@@ -5,14 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from app.module.interpretation.domain.value_object.suitability_verdict import SuitabilityVerdict
+from app.module.interpretation.domain.value_object.evaluation.suitability_verdict import SuitabilityVerdict
 from app.module.shared.domain.error import ValidationError
 from app.module.shared.domain.value_object import BaseCompositeValueObject
 
 
 if TYPE_CHECKING:
-    from app.module.interpretation.domain.value_object.aspect import Aspect
-    from app.module.interpretation.domain.value_object.constraint_finding import ConstraintFinding
+    from app.module.interpretation.domain.value_object.evaluation.aspect import Aspect
+    from app.module.interpretation.domain.value_object.evaluation.constraint_finding import ConstraintFinding
 
 
 @dataclass(frozen=True, slots=True)

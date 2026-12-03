@@ -112,6 +112,8 @@ class AppliedConstraintResponse:
         Restriction zone kind (e.g. ``power_line_zone``).
     effect : str
         ``prohibit`` or ``penalty``.
+    label : str
+        Human-readable name of the zone kind, owned by the restriction module.
     factor : float
         Multiplier applied to the score.
     overlap_share : float
@@ -130,6 +132,7 @@ class AppliedConstraintResponse:
     overlap_share: float
     overlap_area_m2: float
     zone_names: tuple[str, ...] = field(default_factory=tuple)
+    label: str = ""
     legal_basis: str = ""
 
 
