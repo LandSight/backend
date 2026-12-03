@@ -9,38 +9,6 @@ from app.module.shared.domain.error import ValidationError
 from app.module.shared.domain.value_object import BaseCompositeValueObject
 
 
-# English names of the restriction zone kinds, for prompts and reports. An
-# unknown kind falls back to its key with spaces.
-_KIND_LABELS: Final[dict[str, str]] = {
-    "protected_area": "protected natural area",
-    "protected_area_buffer": "buffer zone of a protected natural area",
-    "power_line_zone": "power line protection zone",
-    "gas_distribution_zone": "gas pipeline protection zone",
-    "trunk_pipeline_zone": "trunk pipeline protection zone",
-    "trunk_pipeline_min_distance": "minimum distance zone of a trunk pipeline",
-    "railway_strip": "railway right-of-way",
-    "railway_sanitary_gap": "railway sanitary gap",
-    "road_body": "road carriageway",
-    "roadside_strip": "roadside strip",
-    "water_body": "water body",
-    "shore_strip": "public shore strip",
-    "coastal_protection_strip": "coastal protection strip",
-    "water_protection_zone": "water protection zone",
-    "wetland": "wetland",
-    "cemetery": "cemetery",
-    "cemetery_szz": "sanitary protection zone of a cemetery",
-    "landfill": "landfill",
-    "landfill_szz": "sanitary protection zone of a landfill",
-    "wastewater_szz": "sanitary protection zone of a wastewater plant",
-    "industrial": "industrial area",
-    "industrial_buffer": "buffer around an industrial area",
-    "airfield": "airfield",
-    "airfield_vicinity": "airfield vicinity",
-    "military": "military area",
-    "prison": "prison",
-    "prison_buffer": "area around a prison",
-}
-
 _PROHIBIT: Final = "prohibit"
 _PENALTY: Final = "penalty"
 
@@ -55,6 +23,10 @@ class ConstraintFinding(BaseCompositeValueObject):
         Restriction zone kind (e.g. ``power_line_zone``).
     effect : str
         ``prohibit`` or ``penalty``.
+    label : str
+        Human-readable name of the zone kind, delivered from the restriction
+        module with the evaluation; an empty label is shown as the kind with
+        spaces by the readers.
     factor : float
         Multiplier applied to the score.
     overlap_share : float
@@ -76,6 +48,7 @@ class ConstraintFinding(BaseCompositeValueObject):
     zone_names: tuple[str, ...] = field(default_factory=tuple)
     legal_basis: str = ""
     points_lost: float = 0.0
+    label: str = ""
 
     def _validate(self) -> None:
         if self.effect not in {_PROHIBIT, _PENALTY}:
@@ -95,11 +68,6 @@ class ConstraintFinding(BaseCompositeValueObject):
     def prohibits(self) -> bool:
         """Whether the zone bars the scenario on the parcel."""
         return self.effect == _PROHIBIT
-
-    @property
-    def label(self) -> str:
-        """Human-readable name of the zone kind."""
-        return _KIND_LABELS.get(self.kind, self.kind.replace("_", " "))
 
     @property
     def score_reduction(self) -> float:

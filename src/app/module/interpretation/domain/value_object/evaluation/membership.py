@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from app.module.interpretation.domain.value_object.value_position import ValuePosition
+from app.module.interpretation.domain.value_object.evaluation.value_position import ValuePosition
 from app.module.shared.domain.error import ValidationError
 from app.module.shared.domain.value_object import BaseCompositeValueObject
 

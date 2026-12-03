@@ -10,7 +10,7 @@ from app.module.shared.domain.value_object import BaseCompositeValueObject
 
 
 if TYPE_CHECKING:
-    from app.module.interpretation.domain.value_object.aspect_metric import AspectMetric
+    from app.module.interpretation.domain.value_object.evaluation.aspect_metric import AspectMetric
 
 
 @dataclass(frozen=True, slots=True)
